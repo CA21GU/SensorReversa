@@ -54,8 +54,8 @@ entre el vehículo y los obstáculos cercanos.
 
 ## Estado del proyecto
 
-Prototipo en desarrollo.
+Entrega Final.
 
-## Autor
-
-Desarrollado como proyecto académico.
+## Autores
+Nicolas Márquez
+Cristopher González
