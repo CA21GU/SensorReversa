@@ -1,0 +1,41 @@
+
+<resources>
+    <string name="save_waiting">Esperando mediciones...</string>
+    <string name="save_sending">Guardando medición en Firebase...</string>
+    <string name="save_ok">Última medición guardada correctamente</string>
+    <string name="save_error">Error al guardar: %1$s</string>
+    <string name="open_history">Ver historial</string>
+    <string name="connect_arduino">Conectar Arduino</string>
+    <string name="bluetooth_title">Conexión Bluetooth</string>
+    <string name="bluetooth_initial">Presiona buscar para encontrar dispositivos BLE cercanos.</string>
+    <string name="scan_bluetooth">Buscar dispositivos</string>
+    <string name="stop_scan">Detener búsqueda</string>
+    <string name="bluetooth_scanning">Buscando dispositivos...</string>
+    <string name="bluetooth_off">Activa Bluetooth en tu teléfono.</string>
+    <string name="bluetooth_no_adapter">Este teléfono no dispone de Bluetooth.</string>
+    <string name="bluetooth_permission_denied">Se necesita permiso para buscar dispositivos cercanos.</string>
+    <string name="bluetooth_scan_error">Error al buscar dispositivos.</string>
+    <string name="ble_device_unknown">Dispositivo BLE sin nombre</string>
+    <string name="device_selected">Dispositivo seleccionado: %1$s</string>
+    <string name="back">Volver</string>
+    <string name="dashboard_title">SENSOR DE REVERSA</string>
+    <string name="dashboard_user">Sesión iniciada: %1$s</string>
+    <string name="connection_label">Estado de conexión Bluetooth</string>
+    <string name="connection_disconnected">Desconectado</string>
+    <string name="distance_label">DISTANCIA ACTUAL</string>
+    <string name="distance_placeholder">-- cm</string>
+    <string name="mode_auto">Modo: Automático</string>
+    <string name="led_off">LED: Apagado</string>
+    <string name="dashboard_note">Las mediciones aparecerán cuando conectemos Arduino por Bluetooth.</string>
+    <string name="logout">Cerrar sesión</string>
+    <string name="app_name">Sensor de Reversa</string>
+    <string name="titulo_app">SENSOR DE REVERSA</string>
+    <string name="titulo_login">Iniciar sesión</string>
+    <string name="correo_electronico">Correo electrónico</string>
+    <string name="contrasena">Contraseña</string>
+    <string name="crear_cuenta">Crear cuenta</string>
+    <string name="history_title">Historial de mediciones</string>
+    <string name="history_loading">Cargando mediciones...</string>
+    <string name="history_empty">No existen mediciones registradas.</string>
+    <string name="history_refresh">Actualizar historial</string>
+</resources>

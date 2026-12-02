@@ -1,0 +1,38 @@
+
+# Android Studio
+.idea/
+*.iml
+
+# Gradle
+.gradle/
+build/
+**/build/
+local.properties
+
+# Android build outputs
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Archivos de registro
+*.log
+
+# Firmas y certificados
+*.jks
+*.keystore
+
+# Archivos temporales
+.DS_Store
+Thumbs.db
+
+# Arduino: archivos compilados
+*.elf
+*.hex
+*.bin
+*.map
+
+# Archivos privados Arduino
+arduino_secrets.h
+
+# Configuraciones privadas adicionales
+secrets.properties

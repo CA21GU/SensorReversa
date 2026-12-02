@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "860468119923",
+    "project_id": "sensor-reversa",
+    "storage_bucket": "sensor-reversa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:860468119923:android:b1482f648a936a4c56dd06",
+        "android_client_info": {
+          "package_name": "com.example.sensorreversa"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBEgdwGFk0t8WEkTLGYjviXk-nbaeuPROM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
