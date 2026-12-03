@@ -38,4 +38,11 @@
     <string name="history_loading">Cargando mediciones...</string>
     <string name="history_empty">No existen mediciones registradas.</string>
     <string name="history_refresh">Actualizar historial</string>
+    <string name="control_title">Modo de funcionamiento</string>
+    <string name="switch_mode_auto">Automático</string>
+    <string name="switch_mode_manual">Manual</string>
+    <string name="led_control_title">Control del LED</string>
+    <string name="switch_led_on">Encendido</string>
+    <string name="switch_led_off">Apagado</string>
+
 </resources>

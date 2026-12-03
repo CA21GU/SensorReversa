@@ -1,18 +1,9 @@
+
 package com.example.sensorreversa.bluetooth
 
 import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothGatt
-import android.bluetooth.BluetoothGattCallback
-import android.bluetooth.BluetoothGattCharacteristic
-import android.bluetooth.BluetoothGattDescriptor
-import android.bluetooth.BluetoothManager
-import android.bluetooth.BluetoothProfile
-import android.bluetooth.BluetoothStatusCodes
-import android.bluetooth.le.ScanCallback
-import android.bluetooth.le.ScanResult
-import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.*
+import android.bluetooth.le.*
 import android.content.Context
 import android.os.Build
 import java.util.UUID
@@ -35,25 +26,36 @@ class SensorBluetoothManager(
     private var gatt: BluetoothGatt? = null
     private var scanner: BluetoothLeScanner? = null
 
+    // Caracteristica para enviar comandos
+    private var commandCharacteristic:
+            BluetoothGattCharacteristic? = null
+
     var isConnected = false
         private set
 
     var isScanning = false
         private set
 
+    var isReady = false
+        private set
+
     companion object {
 
         const val DEVICE_NAME = "SensorReversa"
 
-        val SERVICE_UUID: UUID = UUID.fromString(
+        val SERVICE_UUID = UUID.fromString(
             "12345678-1234-1234-1234-1234567890ab"
         )
 
-        val SENSOR_UUID: UUID = UUID.fromString(
+        val SENSOR_UUID = UUID.fromString(
             "abcd1234-5678-1234-5678-1234567890ab"
         )
 
-        val CCCD_UUID: UUID = UUID.fromString(
+        val COMMAND_UUID = UUID.fromString(
+            "bcde1234-5678-1234-5678-1234567890ab"
+        )
+
+        val CCCD_UUID = UUID.fromString(
             "00002902-0000-1000-8000-00805f9b34fb"
         )
     }
@@ -93,7 +95,6 @@ class SensorBluetoothManager(
         } catch (error: SecurityException) {
 
             isScanning = false
-
             onStatus("Permiso Bluetooth no concedido")
         }
     }
@@ -106,12 +107,13 @@ class SensorBluetoothManager(
             result: ScanResult
         ) {
 
-            val deviceName = result.scanRecord?.deviceName
-                ?: try {
-                    result.device.name
-                } catch (error: SecurityException) {
-                    null
-                }
+            val deviceName =
+                result.scanRecord?.deviceName
+                    ?: try {
+                        result.device.name
+                    } catch (error: SecurityException) {
+                        null
+                    }
 
             if (deviceName == DEVICE_NAME) {
 
@@ -174,11 +176,12 @@ class SensorBluetoothManager(
             if (status != BluetoothGatt.GATT_SUCCESS) {
 
                 isConnected = false
+                isReady = false
+                commandCharacteristic = null
 
                 onStatus("Error de conexión GATT: $status")
 
                 bluetoothGatt.close()
-
                 return
             }
 
@@ -187,6 +190,7 @@ class SensorBluetoothManager(
                 BluetoothProfile.STATE_CONNECTED -> {
 
                     isConnected = true
+                    isReady = false
 
                     onStatus("Conectado. Buscando servicios...")
 
@@ -196,6 +200,8 @@ class SensorBluetoothManager(
                 BluetoothProfile.STATE_DISCONNECTED -> {
 
                     isConnected = false
+                    isReady = false
+                    commandCharacteristic = null
 
                     onStatus("Arduino desconectado")
 
@@ -228,6 +234,7 @@ class SensorBluetoothManager(
                 return
             }
 
+            // Característica de mediciones
             val characteristic = service.getCharacteristic(
                 SENSOR_UUID
             )
@@ -246,6 +253,28 @@ class SensorBluetoothManager(
                 return
             }
 
+            // Característica de comandos
+            val command = service.getCharacteristic(
+                COMMAND_UUID
+            )
+
+            if (command == null) {
+                onStatus("No se encontró la característica de comandos")
+                return
+            }
+
+            val admiteEscritura =
+                command.properties and
+                        BluetoothGattCharacteristic.PROPERTY_WRITE != 0
+
+            if (!admiteEscritura) {
+                onStatus("La característica no permite escritura")
+                return
+            }
+
+            commandCharacteristic = command
+
+            // Activar notificaciones de las mediciones
             val activado =
                 bluetoothGatt.setCharacteristicNotification(
                     characteristic,
@@ -270,10 +299,11 @@ class SensorBluetoothManager(
 
                 if (Build.VERSION.SDK_INT >= 33) {
 
-                    val resultado = bluetoothGatt.writeDescriptor(
-                        descriptor,
-                        BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                    )
+                    val resultado =
+                        bluetoothGatt.writeDescriptor(
+                            descriptor,
+                            BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                        )
 
                     if (resultado != BluetoothStatusCodes.SUCCESS) {
                         onStatus("No se pudo activar la recepción BLE")
@@ -290,13 +320,13 @@ class SensorBluetoothManager(
                         bluetoothGatt.writeDescriptor(descriptor)
 
                     if (!iniciado) {
-                        onStatus("No se pudo configurar la notificación BLE")
+                        onStatus("No se pudieron configurar las notificaciones")
                     }
                 }
 
             } catch (error: SecurityException) {
 
-                onStatus("Falta permiso para configurar Bluetooth")
+                onStatus("Falta permiso Bluetooth")
             }
         }
 
@@ -314,11 +344,35 @@ class SensorBluetoothManager(
                 status == BluetoothGatt.GATT_SUCCESS
             ) {
 
+                isReady = true
+
                 onStatus("Conectado. Recibiendo mediciones")
 
             } else if (descriptor.uuid == CCCD_UUID) {
 
+                isReady = false
+
                 onStatus("Error al habilitar las notificaciones")
+            }
+        }
+
+        // =================================
+        // CONFIRMAR ENVIO DE COMANDOS
+        // =================================
+
+        override fun onCharacteristicWrite(
+            bluetoothGatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            status: Int
+        ) {
+
+            if (characteristic.uuid == COMMAND_UUID) {
+
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    onStatus("Comando recibido por Bluetooth")
+                } else {
+                    onStatus("Error al escribir comando: $status")
+                }
             }
         }
 
@@ -341,7 +395,7 @@ class SensorBluetoothManager(
         }
 
         // =================================
-        // COMPATIBILIDAD ANDROID ANTERIOR
+        // COMPATIBILIDAD ANTERIOR
         // =================================
 
         @Suppress("DEPRECATION")
@@ -359,6 +413,73 @@ class SensorBluetoothManager(
                     onMeasurement(mensaje)
                 }
             }
+        }
+    }
+
+    // =====================================
+    // ENVIAR COMANDOS AL ARDUINO
+    // =====================================
+
+    @SuppressLint("MissingPermission")
+    fun sendCommand(command: String): Boolean {
+
+        val bluetoothGatt = gatt
+        val characteristic = commandCharacteristic
+
+        if (!isConnected ||
+            !isReady ||
+            bluetoothGatt == null ||
+            characteristic == null
+        ) {
+
+            onStatus("Arduino no está preparado")
+            return false
+        }
+
+        val value = command.toByteArray(Charsets.UTF_8)
+
+        return try {
+
+            if (Build.VERSION.SDK_INT >= 33) {
+
+                val resultado =
+                    bluetoothGatt.writeCharacteristic(
+                        characteristic,
+                        value,
+                        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                    )
+
+                if (resultado != BluetoothStatusCodes.SUCCESS) {
+                    onStatus("Error al enviar comando: $resultado")
+                    false
+                } else {
+                    true
+                }
+
+            } else {
+
+                @Suppress("DEPRECATION")
+                characteristic.writeType =
+                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+
+                @Suppress("DEPRECATION")
+                characteristic.value = value
+
+                @Suppress("DEPRECATION")
+                val iniciado =
+                    bluetoothGatt.writeCharacteristic(characteristic)
+
+                if (!iniciado) {
+                    onStatus("No se pudo enviar el comando")
+                }
+
+                iniciado
+            }
+
+        } catch (error: SecurityException) {
+
+            onStatus("Permiso Bluetooth no concedido")
+            false
         }
     }
 
@@ -380,6 +501,9 @@ class SensorBluetoothManager(
         gatt = null
 
         isConnected = false
+        isReady = false
+
+        commandCharacteristic = null
 
         onStatus("Desconectado")
     }

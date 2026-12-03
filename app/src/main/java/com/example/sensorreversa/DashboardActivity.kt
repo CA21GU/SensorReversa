@@ -1,6 +1,6 @@
+
 package com.example.sensorreversa
 
-import com.example.sensorreversa.data.MedicionesRepository
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,13 +9,19 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Switch
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.example.sensorreversa.bluetooth.SensorBluetoothManager
+import com.example.sensorreversa.data.MedicionesRepository
 import com.google.firebase.auth.FirebaseAuth
 
 class DashboardActivity : AppCompatActivity() {
+
+    // =====================================
+    // VARIABLES PRINCIPALES
+    // =====================================
 
     private lateinit var auth: FirebaseAuth
 
@@ -29,16 +35,33 @@ class DashboardActivity : AppCompatActivity() {
     private lateinit var btnBluetooth: Button
     private lateinit var btnLogout: Button
 
+    // Nuevos interruptores
+    private lateinit var switchMode: Switch
+    private lateinit var switchLed: Switch
+
     private lateinit var bleManager: SensorBluetoothManager
 
-    // Solicitar permisos Bluetooth al usuario
+    // Evitar comandos cuando Android actualiza los interruptores
+    private var actualizandoControles = false
+
+    // Estados confirmados por Arduino
+    private var modoConfirmado = "auto"
+    private var ledConfirmado = false
+
+    private var ultimaMedicionGuardada = 0L
+
+    // =====================================
+    // SOLICITUD DE PERMISOS BLUETOOTH
+    // =====================================
+
     private val permissionLauncher =
         registerForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions()
         ) { resultados ->
 
             val autorizado =
-                resultados.values.all { it }
+                resultados.isNotEmpty() &&
+                        resultados.values.all { it }
 
             if (autorizado) {
 
@@ -51,46 +74,54 @@ class DashboardActivity : AppCompatActivity() {
             }
         }
 
-    private var ultimaMedicionGuardada = 0L
+    // =====================================
+    // ON CREATE
+    // =====================================
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         auth = FirebaseAuth.getInstance()
 
-        // Validar sesión
+        // Comprobar usuario
         if (auth.currentUser == null) {
-
             volverLogin()
             return
         }
 
         setContentView(R.layout.activity_dashboard)
 
-        // Obtener elementos de la interfaz
+        // =================================
+        // VINCULAR ELEMENTOS XML
+        // =================================
+
         txtSaveStatus = findViewById(R.id.txtSaveStatus)
-
         txtUser = findViewById(R.id.txtUser)
-
         txtConnection = findViewById(R.id.txtConnection)
-
         txtDistance = findViewById(R.id.txtDistance)
-
         txtMode = findViewById(R.id.txtMode)
-
         txtLed = findViewById(R.id.txtLed)
 
         btnBluetooth = findViewById(R.id.btnBluetooth)
-
         btnLogout = findViewById(R.id.btnLogout)
 
-        // Mostrar usuario
+        // Vincular interruptores
+        switchMode = findViewById(R.id.switchMode)
+        switchLed = findViewById(R.id.switchLed)
+
+        // =================================
+        // MOSTRAR USUARIO
+        // =================================
+
         txtUser.text = getString(
             R.string.dashboard_user,
             auth.currentUser?.email ?: ""
         )
 
-        // Crear administrador BLE
+        // =================================
+        // INICIALIZAR BLUETOOTH
+        // =================================
+
         bleManager = SensorBluetoothManager(
             context = this,
 
@@ -100,30 +131,36 @@ class DashboardActivity : AppCompatActivity() {
 
                     txtConnection.text = estado
 
-                    btnBluetooth.text =
-                        when {
-                            bleManager.isConnected ->
-                                "Desconectar Arduino"
+                    btnBluetooth.text = when {
+                        bleManager.isConnected ->
+                            "Desconectar Arduino"
 
-                            bleManager.isScanning ->
-                                "Cancelar búsqueda"
+                        bleManager.isScanning ->
+                            "Cancelar búsqueda"
 
-                            else ->
-                                "Conectar Arduino"
-                        }
+                        else ->
+                            "Conectar Arduino"
+                    }
+
+                    actualizarControles(
+                        modoConfirmado,
+                        ledConfirmado
+                    )
                 }
             },
 
             onMeasurement = { mensaje ->
 
                 runOnUiThread {
-
                     procesarMedicion(mensaje)
                 }
             }
         )
 
-        // Conectar o desconectar Arduino
+        // =================================
+        // BOTON BLUETOOTH
+        // =================================
+
         btnBluetooth.setOnClickListener {
 
             if (bleManager.isConnected ||
@@ -138,7 +175,28 @@ class DashboardActivity : AppCompatActivity() {
             }
         }
 
-        // Cerrar sesión
+        // =================================
+        // BOTON HISTORIAL
+        // =================================
+
+        val btnHistory = findViewById<Button>(
+            R.id.btnHistory
+        )
+
+        btnHistory.setOnClickListener {
+
+            val intent = Intent(
+                this,
+                HistorialActivity::class.java
+            )
+
+            startActivity(intent)
+        }
+
+        // =================================
+        // CERRAR SESION
+        // =================================
+
         btnLogout.setOnClickListener {
 
             bleManager.disconnect()
@@ -147,11 +205,81 @@ class DashboardActivity : AppCompatActivity() {
 
             volverLogin()
         }
+
+        // =================================
+        // INTERRUPTOR AUTOMATICO / MANUAL
+        // =================================
+
+        switchMode.setOnCheckedChangeListener { _, activado ->
+
+            if (actualizandoControles) {
+                return@setOnCheckedChangeListener
+            }
+
+            val comando = if (activado) {
+                "AUTO"
+            } else {
+                "MANUAL"
+            }
+
+            val enviado = enviarComando(comando)
+
+            if (!enviado) {
+
+                actualizarControles(
+                    modoConfirmado,
+                    ledConfirmado
+                )
+            }
+        }
+
+        // =================================
+        // INTERRUPTOR ENCENDER / APAGAR LED
+        // =================================
+
+        switchLed.setOnCheckedChangeListener { _, encendido ->
+
+            if (actualizandoControles) {
+                return@setOnCheckedChangeListener
+            }
+
+            if (modoConfirmado != "manual") {
+
+                actualizarControles(
+                    modoConfirmado,
+                    ledConfirmado
+                )
+
+                return@setOnCheckedChangeListener
+            }
+
+            val comando = if (encendido) {
+                "LED_ON"
+            } else {
+                "LED_OFF"
+            }
+
+            val enviado = enviarComando(comando)
+
+            if (!enviado) {
+
+                actualizarControles(
+                    modoConfirmado,
+                    ledConfirmado
+                )
+            }
+        }
+
+        // Estado inicial de los controles
+        actualizarControles(
+            modoConfirmado,
+            ledConfirmado
+        )
     }
 
-    // =================================
-    // SOLICITAR PERMISOS
-    // =================================
+    // =====================================
+    // SOLICITAR PERMISOS BLUETOOTH
+    // =====================================
 
     private fun solicitarPermisosBluetooth() {
 
@@ -169,20 +297,6 @@ class DashboardActivity : AppCompatActivity() {
             arrayOf(
                 Manifest.permission.ACCESS_FINE_LOCATION
             )
-        }
-
-        val btnHistory = findViewById<Button>(
-            R.id.btnHistory
-        )
-
-        btnHistory.setOnClickListener {
-
-            val intent = Intent(
-                this,
-                HistorialActivity::class.java
-            )
-
-            startActivity(intent)
         }
 
         val faltantes = permisos.filter { permiso ->
@@ -205,30 +319,105 @@ class DashboardActivity : AppCompatActivity() {
         }
     }
 
-    // =================================
-    // PROCESAR MEDICIONES DEL ARDUINO
-    // =================================
+    // =====================================
+    // ENVIAR COMANDOS AL ARDUINO
+    // =====================================
+
+    private fun enviarComando(comando: String): Boolean {
+
+        if (!bleManager.isConnected ||
+            !bleManager.isReady
+        ) {
+
+            txtConnection.text =
+                "Primero debes conectar Arduino"
+
+            return false
+        }
+
+        val enviado = bleManager.sendCommand(comando)
+
+        if (enviado) {
+
+            txtConnection.text =
+                "Comando enviado: $comando"
+
+        } else {
+
+            txtConnection.text =
+                "No se pudo enviar el comando"
+        }
+
+        return enviado
+    }
+
+    // =====================================
+    // ACTUALIZAR INTERRUPTORES
+    // =====================================
+
+    private fun actualizarControles(
+        modo: String,
+        led: Boolean
+    ) {
+
+        modoConfirmado = modo
+        ledConfirmado = led
+
+        actualizandoControles = true
+
+        // Modo automático / manual
+        switchMode.isChecked = (modo == "auto")
+
+        // Estado del LED
+        switchLed.isChecked = led
+
+        // Habilitar controles según conexión
+        val conectado =
+            bleManager.isConnected && bleManager.isReady
+
+        switchMode.isEnabled = conectado
+
+        // El LED solamente puede controlarse en modo manual
+        switchLed.isEnabled =
+            conectado && modo == "manual"
+
+        actualizandoControles = false
+    }
+
+    // =====================================
+    // RECIBIR MEDICIONES DEL ARDUINO
+    // =====================================
 
     private fun procesarMedicion(mensaje: String) {
 
-        // Formato esperado: 45,auto,0
+        // Formato: 45,auto,0
         val partes = mensaje.trim().split(",")
 
         if (partes.size != 3) {
             return
         }
 
-        val distancia = partes[0].toIntOrNull()
+        val distancia = partes[0].trim().toIntOrNull()
 
         val modo = partes[1].trim().lowercase()
 
-        val ledEncendido = partes[2].trim() == "1"
+        val estadoLed = partes[2].trim()
 
         if (distancia == null) {
             return
         }
 
-        // Actualizar información del LED y del modo
+        if (modo != "auto" && modo != "manual") {
+            return
+        }
+
+        if (estadoLed != "0" && estadoLed != "1") {
+            return
+        }
+
+        val ledEncendido = estadoLed == "1"
+
+        // Mostrar información del sensor
         txtMode.text = "Modo: ${
             if (modo == "auto") "Automático" else "Manual"
         }"
@@ -237,7 +426,13 @@ class DashboardActivity : AppCompatActivity() {
             if (ledEncendido) "Encendido" else "Apagado"
         }"
 
-        // -1 significa que no hay una medición válida
+        // Actualizar interruptores con los datos de Arduino
+        actualizarControles(
+            modo,
+            ledEncendido
+        )
+
+        // Sensor sin lectura válida
         if (distancia == -1) {
 
             txtDistance.text = "-- cm"
@@ -248,18 +443,17 @@ class DashboardActivity : AppCompatActivity() {
             return
         }
 
-        // Validar rango de distancia
+        // Validar distancia
         if (distancia !in 1..400) {
             return
         }
 
-        // Mostrar distancia en pantalla
+        // Actualizar distancia en pantalla
         txtDistance.text = "$distancia cm"
 
-
-// ==================================
-// GUARDAR MEDICIONES EN FIREBASE
-// ==================================
+        // =================================
+        // GUARDAR EN FIREBASE
+        // =================================
 
         val ahora = SystemClock.elapsedRealtime()
 
@@ -271,11 +465,14 @@ class DashboardActivity : AppCompatActivity() {
 
             if (usuarioId == null) {
 
-                txtSaveStatus.text = "Usuario no autenticado"
+                txtSaveStatus.text =
+                    "Usuario no autenticado"
+
                 return
             }
 
-            txtSaveStatus.text = getString(R.string.save_sending)
+            txtSaveStatus.text =
+                getString(R.string.save_sending)
 
             MedicionesRepository.guardarMedicion(
                 uid = usuarioId,
@@ -298,12 +495,11 @@ class DashboardActivity : AppCompatActivity() {
                 }
             }
         }
-
     }
 
-    // =================================
+    // =====================================
     // VOLVER AL LOGIN
-    // =================================
+    // =====================================
 
     private fun volverLogin() {
 
@@ -316,6 +512,10 @@ class DashboardActivity : AppCompatActivity() {
 
         finish()
     }
+
+    // =====================================
+    // DESTRUIR ACTIVIDAD
+    // =====================================
 
     override fun onDestroy() {
 

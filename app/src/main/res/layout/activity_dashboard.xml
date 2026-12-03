@@ -90,6 +90,52 @@
             android:textSize="16sp"
             android:layout_marginTop="12dp"/>
 
+
+        <!-- Titulo de controles -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/control_title"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:layout_marginTop="25dp"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Interruptor automatico / manual -->
+        <Switch
+            android:id="@+id/switchMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textOn="@string/switch_mode_auto"
+            android:textOff="@string/switch_mode_manual"
+            android:showText="true"
+            android:checked="true"
+            android:enabled="false"
+            android:padding="8dp"/>
+
+        <!-- Titulo control LED -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/led_control_title"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="12dp"/>
+
+        <!-- Interruptor encender / apagar LED -->
+        <Switch
+            android:id="@+id/switchLed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textOn="@string/switch_led_on"
+            android:textOff="@string/switch_led_off"
+            android:showText="true"
+            android:checked="false"
+            android:enabled="false"
+            android:padding="8dp"/>
+
+
         <TextView
             android:id="@+id/txtSaveStatus"
             android:layout_width="match_parent"
